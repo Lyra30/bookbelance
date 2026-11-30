@@ -283,6 +283,8 @@ main{flex:1;display:flex;flex-direction:column;align-items:center;justify-conten
 .howto li{margin:4px 0}
 .paid{font-weight:500;padding:12px;border:1px solid var(--sage);border-radius:10px;background:color-mix(in srgb,var(--sage) 10%,#fff)}
 .paid[hidden]{display:none}
+.seller[hidden]{display:none}
+.dbody [hidden]{display:none!important}
 .seller{margin-top:22px;border:1px dashed rgba(74,60,49,.35);border-radius:12px;padding:10px 14px}
 .seller summary{cursor:pointer;font-weight:500;min-height:30px;display:flex;align-items:center}
 .sbtns{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
@@ -325,11 +327,15 @@ header .cartbtn span{color:#fff;font-size:14px}
    <div id="checkout">
     <h3><span class="stp">1</span>Tus datos</h3>
     <label class="fl">Nombre<input id="f-name" autocomplete="name" placeholder="Tu nombre completo"></label>
+    <label class="fl">Celular<input id="f-tel" type="tel" inputmode="tel" autocomplete="tel" placeholder="Ej.: 300 123 4567"></label>
+    <label class="fl">Correo electrónico<input id="f-mail" type="email" inputmode="email" autocomplete="email" placeholder="tucorreo@ejemplo.com"></label>
     <fieldset class="seg"><legend>Entrega</legend>
      <label><input type="radio" name="f-ship" value="envio" checked> Envío a domicilio</label>
      <label><input type="radio" name="f-ship" value="recoger"> Recoger</label></fieldset>
-    <label class="fl" id="addrwrap">Ciudad y dirección<input id="f-addr" autocomplete="street-address" placeholder="Ej.: Bogotá, Cra 7 # 72-10, apto 301"></label>
-    <p class="hintx">El valor del envío lo confirmamos por WhatsApp según tu ciudad.</p>
+    <div id="addrwrap"><fieldset class="seg"><legend>Zona de envío</legend>
+     <label><input type="radio" name="f-zone" value="local" checked> En la ciudad · $9.000</label>
+     <label><input type="radio" name="f-zone" value="fuera"> Fuera de la ciudad · $15.000</label></fieldset>
+    <label class="fl">Ciudad y dirección<input id="f-addr" autocomplete="street-address" placeholder="Ej.: Bogotá, Cra 7 # 72-10, apto 301"></label></div>
     <label class="chk"><input type="checkbox" id="f-gift"> Es para regalo</label>
     <label class="fl" id="giftwrap" hidden>Mensaje para la tarjeta<textarea id="f-msg" rows="2" placeholder="Escribe tu dedicatoria"></textarea></label>
     <div class="sum" id="sum"></div>
@@ -343,7 +349,7 @@ header .cartbtn span{color:#fff;font-size:14px}
     <label class="chk paid"><input type="checkbox" id="f-paid"> Ya realicé el pago</label>
     <a class="send" id="send" href="#" target="_blank" rel="noopener">Enviar pedido y comprobante por WhatsApp</a>
     <p class="hintx" id="sendhint"></p>
-    <details class="seller" id="seller"><summary>Para Belance · crear link de pago para el cliente</summary>
+    <details class="seller" id="seller" hidden><summary>Para Belance · crear link de pago para el cliente</summary>
      <p class="hintx">Arma aquí el pedido del cliente, completa los valores y envíale el link. El cliente verá su resumen, el total y podrá pagar por Nequi o Bre-B.</p>
      <label class="fl">Valor del envío<input id="f-env" type="number" inputmode="numeric" min="0" step="500" placeholder="0"></label>
      <div id="cotin"></div>
@@ -604,21 +610,22 @@ const PAY={nequi:{t:'Nequi',rows:[['Número Nequi','320 810 3735','3208103735'],
 const money=v=>'$'+Math.round(v).toLocaleString('es-CO');
 const $=id=>document.getElementById(id);
 const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let st={items:[],name:'',addr:'',ship:'envio',gift:false,msg:'',pay:'nequi',ord:''};
+let st={items:[],zone:'local',name:'',tel:'',mail:'',addr:'',ship:'envio',gift:false,msg:'',pay:'nequi',ord:''};
 try{const sv=JSON.parse(localStorage.getItem('belance-pedido')||'null');if(sv&&Array.isArray(sv.items))st=Object.assign(st,sv);st.items=st.items.filter(i=>BYID[i.id]&&BYID[i.id].o[i.o])}catch(e){}
+st.env=0;st.items.forEach(i=>{i.cp=0});
 const save=()=>{try{localStorage.setItem('belance-pedido',JSON.stringify(st))}catch(e){}};
 const price=i=>{const v=BYID[i.id].o[i.o][1];return v==null?(i.cp>0?i.cp:null):v};
 const orderNo=()=>{if(!st.ord){const d=new Date();st.ord='BL-'+String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0')+'-'+Math.floor(100+Math.random()*900)}return st.ord};
 let tt;const toast=t=>{const e=$('toast');e.textContent=t;e.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>e.classList.remove('on'),2200)};
-const totals=()=>{let sub=0,cot=0,n=0;st.items.forEach(i=>{n+=i.q;const p=price(i);if(p==null)cot+=i.q;else sub+=p*i.q});const env=st.ship==='envio'&&st.env>0?+st.env:0;return{sub,cot,n,env,tot:sub+env}};
+const totals=()=>{let sub=0,cot=0,n=0;st.items.forEach(i=>{n+=i.q;const p=price(i);if(p==null)cot+=i.q;else sub+=p*i.q});const env=st.ship==='envio'?(st.zone==='fuera'?15000:9000):0;return{sub,cot,n,env,tot:sub+env}};
 const message=()=>{const t=totals(),L=[];
  L.push('Hola Belance, quiero hacer este pedido de The Collection 2026.');L.push('Pedido N.º '+orderNo());L.push('');
  st.items.forEach(i=>{const p=BYID[i.id],pr=price(i);L.push(`• ${i.q} × ${p.n} (${p.o[i.o][0]}) – ${pr==null?'a cotizar':money(pr*i.q)}`);if(i.note)L.push('   Aroma/detalle: '+i.note)});
  L.push('');L.push('Subtotal: '+money(t.sub));if(t.cot)L.push('Productos a cotizar: '+t.cot);
  L.push('Envío: '+(st.ship==='envio'?(t.env?money(t.env):'a coordinar'):'recojo en persona'));
  L.push('Total a pagar: '+money(t.tot)+(st.ship==='envio'&&!t.env?' + envío':'')+(t.cot?' + productos a cotizar':''));L.push('');
- if(st.name)L.push('Nombre: '+st.name);
- L.push('Entrega: '+(st.ship==='envio'?'Envío a domicilio'+(st.addr?' – '+st.addr:''):'Recoger'));
+ if(st.name)L.push('Nombre: '+st.name);if(st.tel)L.push('Celular: '+st.tel);if(st.mail)L.push('Correo: '+st.mail);
+ L.push('Entrega: '+(st.ship==='envio'?'Envío a domicilio '+(st.zone==='fuera'?'fuera de la ciudad':'en la ciudad')+(st.addr?' – '+st.addr:''):'Recoger'));
  if(st.gift)L.push('Es para regalo'+(st.msg?' – Mensaje: "'+st.msg+'"':''));
  const P=PAY[st.pay];L.push('Pago: '+P.t+' – '+P.rows[0][1]+' (Julieth Rubio)');
  L.push('');L.push(t.cot?'Quedo atenta al total para realizar el pago.':(st.paid?'Ya realicé el pago por '+P.t+'. Te adjunto el comprobante.':'Voy a realizar el pago y te envío el comprobante.'));return L.join('\n')};
@@ -631,7 +638,7 @@ const render=()=>{const t=totals();$('cartcount').textContent=t.n;$('tabcount').
  $('paybox').innerHTML=PAY[st.pay].rows.map(r=>`<div class="pl"><div><span>${r[0]}</span><br><b>${esc(r[1])}</b></div>${r[2]?`<button type="button" class="cp" data-copy="${esc(r[2])}">Copiar</button>`:''}</div>`).join('')+`<div class="pl"><div><span>Valor a transferir</span><br><b>${money(t.tot)}</b></div><button type="button" class="cp" data-copy="${t.tot}">Copiar</button></div>`;
  $('sum').innerHTML=`<div><span>Subtotal (${t.n} producto${t.n===1?'':'s'})</span><span>${money(t.sub)}</span></div>${t.cot?`<div><span>Productos a cotizar</span><span>${t.cot}</span></div>`:''}<div><span>Envío</span><span>${st.ship==='envio'?(t.env?money(t.env):'A coordinar'):'Sin costo'}</span></div><div class="tot"><span>Total</span><b>${money(t.tot)}</b></div>`;
  const how={nequi:['Copia el número Nequi y el valor con los botones de arriba.','Abre tu app Nequi y elige <b>Envía</b> › <b>Nequi</b>.','Pega el número, escribe el valor y confirma. Guarda la captura del comprobante.'],breb:['Copia la llave Bre-B y el valor con los botones de arriba.','Abre la app de tu banco o Nequi y elige <b>Transferir con llave Bre-B</b>.','Pega la llave, revisa que el titular sea Julieth Rubio, escribe el valor y confirma. Guarda la captura.']};
- $('howto').innerHTML=t.cot?'<li>Tu pedido tiene productos <b>a cotizar</b>. Envíalo primero por WhatsApp: te confirmamos el total y luego realizas el pago.</li>':how[st.pay].map(x=>`<li>${x}</li>`).join('')+(st.ship==='envio'&&!t.env?'<li>Paga el valor de tus productos. El envío lo confirmamos por WhatsApp según tu ciudad.</li>':'');
+ $('howto').innerHTML=t.cot?'<li>Tu pedido tiene productos <b>a cotizar</b>. Envíalo primero por WhatsApp: te confirmamos el total y luego realizas el pago.</li>':how[st.pay].map(x=>`<li>${x}</li>`).join('')+(t.env?`<li>El valor a pagar ya incluye el envío (${money(t.env)}).</li>`:'');
  const sd=$('send'),ok=st.items.length&&(t.cot||st.paid);$('f-paid').closest('label').hidden=!!t.cot;
  sd.textContent=t.cot?'Enviar pedido para cotizar':'Enviar pedido y comprobante por WhatsApp';
  $('sendhint').textContent=!st.items.length?'':t.cot?'Te respondemos con el total para que puedas pagar.':st.paid?'Se abre WhatsApp con tu pedido escrito: envíalo y adjunta la captura de tu comprobante.':'Primero realiza el pago y marca “Ya realicé el pago”.';
@@ -670,10 +677,11 @@ document.addEventListener('mousedown',e=>{if(e.target.closest('.folio .add'))e.s
 document.addEventListener('touchstart',e=>{if(e.target.closest('.folio .add'))e.stopPropagation()},{capture:true,passive:true});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('modal').hidden)closeM();else if(!$('drawer').hidden)closeD()}});
 const bind=(id,k,ev)=>{const el=$(id);el.value=st[k]||'';el.addEventListener(ev||'input',()=>{st[k]=el.value;render()})};
-bind('f-name','name');bind('f-addr','addr');bind('f-msg','msg');
+bind('f-name','name');bind('f-tel','tel');bind('f-mail','mail');bind('f-addr','addr');bind('f-msg','msg');
 $('f-paid').checked=!!st.paid;$('f-paid').onchange=e=>{st.paid=e.target.checked;render()};
 $('f-gift').checked=st.gift;$('f-gift').onchange=e=>{st.gift=e.target.checked;render()};
 document.querySelectorAll('[name=f-ship]').forEach(r=>{r.checked=r.value===st.ship;r.onchange=()=>{st.ship=r.value;render()}});
+document.querySelectorAll('[name=f-zone]').forEach(r=>{r.checked=r.value===(st.zone||'local');r.onchange=()=>{st.zone=r.value;render()}});
 document.querySelectorAll('[name=f-pay]').forEach(r=>{r.checked=r.value===st.pay;r.onchange=()=>{st.pay=r.value;render()}});
 $('send').addEventListener('click',()=>{setTimeout(()=>{st.ord='';st.paid=false;save()},500)});
 
